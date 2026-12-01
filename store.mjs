@@ -40,6 +40,19 @@ if (!db.prepare("SELECT value FROM settings WHERE key='seeded'").get()) {
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
+// Новые композиции заменяют только исходные, не отредактированные владельцем карточки.
+if (!db.prepare("SELECT value FROM settings WHERE key='catalog-v2'").get()) {
+  const originalNames={3:'Лимонный сорбет',4:'Тёплые слова',5:'Письмо из лета',8:'Тихая радость'};
+  const update=db.prepare('UPDATE products SET name=?,category=?,description=?,image=? WHERE id=? AND name=? AND image=?');
+  db.exec('BEGIN');
+  try {
+    for (const p of JSON.parse(readFileSync(join(root,'catalog.json'),'utf8'))) {
+      if (originalNames[p.id]) update.run(p.name,p.category,p.description,p.image,p.id,originalNames[p.id],`bouquet-${p.id}.jpg`);
+    }
+    db.prepare("INSERT INTO settings VALUES('catalog-v2','yes')").run();
+    db.exec('COMMIT');
+  } catch(e) { db.exec('ROLLBACK');throw e; }
+}
 const derive = promisify(scrypt);
 export const tokenHash = value => createHash('sha256').update(value).digest('hex');
 export async function passwordHash(password) {

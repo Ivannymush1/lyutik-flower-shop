@@ -56,7 +56,7 @@ function checkRate(req) {
 function validImage(value) {
   const image = text(value, 1400000);
   if (!image) return 'favicon.svg';
-  if (/^(bouquet-[1-8]\.jpg|favicon\.svg)$/.test(image)) return image;
+  if (/^(bouquet-[1-8]\.jpg(?:\?v=\d+)?|favicon\.svg)$/.test(image)) return image;
   if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(image)) return image;
   try { const u = new URL(image); if (u.protocol === 'https:' && !u.username && !u.password) return u.href; } catch {}
   fail('Изображение: выберите файл PNG/JPG/WebP/GIF или ссылку https.');

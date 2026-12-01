@@ -3,7 +3,19 @@
 const key='lyutik-demo-v1';
 let state;
 try {state=JSON.parse(localStorage.getItem(key));}catch{}
-if(!state)state={products:await (await fetch('catalog.json')).json(),users:[],user:null,orders:[],nextProduct:9,nextOrder:1};
+if(!state)state={products:await (await fetch('catalog.json?v=2')).json(),users:[],user:null,orders:[],nextProduct:9,nextOrder:1};
+// Обновляем исходные букеты, сохраняя аккаунты, заказы и ручные изменения.
+if (!state.catalogVersion) {
+  const originalNames={3:'Лимонный сорбет',4:'Тёплые слова',5:'Письмо из лета',8:'Тихая радость'};
+  const fresh=await (await fetch('catalog.json?v=2')).json();
+  state.products=state.products.map(product=>{
+    const next=fresh.find(p=>p.id===product.id);
+    if (!next || product.name!==originalNames[product.id] || product.image!==`bouquet-${product.id}.jpg`) return product;
+    return {...product,name:next.name,category:next.category,description:next.description,image:next.image};
+  });
+  state.catalogVersion=2;
+  localStorage.setItem(key,JSON.stringify(state));
+}
 const save=()=>localStorage.setItem(key,JSON.stringify(state));
 const view=u=>u?{id:u.id,name:u.name,email:u.email,role:u.role}:null;
 const digest=async password=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(password)))).map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -47,7 +59,7 @@ export async function demoRequest(path,method,body={}) {
     else if(method==='DELETE'){state.products=state.products.filter(p=>p.id!==productId);result={ok:true};}
     else {
       if(!body.name?.trim()||!body.category?.trim()||!body.description?.trim()||!Number.isInteger(body.price)||body.price<1||body.price>1000000)error('Проверьте название, описание, категорию и цену.');
-      if(body.image&&!/^(bouquet-[1-8]\.jpg|favicon\.svg|https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/.test(body.image))error('Нужна ссылка https или файл изображения.');
+      if(body.image&&!/^(bouquet-[1-8]\.jpg(?:\?v=\d+)?|favicon\.svg|https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/.test(body.image))error('Нужна ссылка https или файл изображения.');
       result={...body,id:productId||state.nextProduct++};
       if(productId)state.products=state.products.map(p=>p.id===productId?result:p);else state.products.push(result);
     }

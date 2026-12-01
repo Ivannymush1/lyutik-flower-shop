@@ -10,9 +10,9 @@ let cart = [];
 try { cart = JSON.parse(localStorage.getItem('lyutik-cart') || '[]').filter(p => Number.isInteger(p.id) && Number.isInteger(p.qty) && p.qty > 0 && p.qty <= 99); } catch {}
 let demoRequest;
 if (isDemo) {
-  ({ demoRequest } = await import('./demo.js'));
-  $('#mode-note').hidden = false;
-  $('#mode-note').textContent = 'Учебная демонстрация · данные и изменения хранятся только в этом браузере · используйте тестовые данные';
+  ({ demoRequest } = await import('./demo.js?v=2'));
+  $('#mode-note').hidden = true;
+  $('#mode-note').textContent = 'Данные этой версии сохраняются в вашем браузере';
 }
 async function api(path, method = 'GET', body) {
   if (isDemo) return demoRequest(path,method,body);
@@ -23,7 +23,7 @@ async function api(path, method = 'GET', body) {
   return result;
 }
 function safeImage(value) {
-  return /^(bouquet-[1-8]\.jpg|favicon\.svg)$/.test(value) || /^https:\/\//.test(value) || /^data:image\/(png|jpeg|webp|gif);base64,/.test(value) ? value : 'favicon.svg';
+  return /^(bouquet-[1-8]\.jpg(?:\?v=\d+)?|favicon\.svg)$/.test(value) || /^https:\/\//.test(value) || /^data:image\/(png|jpeg|webp|gif);base64,/.test(value) ? value : 'favicon.svg';
 }
 function imageTag(p,extra='') { return `<img src="${escape(safeImage(p.image))}" alt="${escape(p.name)}" ${extra}>`; }
 let toastTimer;
@@ -49,6 +49,13 @@ function addToCart(id) {
   if (item?.qty===99) return toast('Максимум 99 букетов одного вида.',true);
   if (item) item.qty++; else cart.push({id,qty:1});
   saveCart(); toast('Букет добавлен в корзину');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('#cart-button').animate([{transform:'scale(1)'},{transform:'scale(1.12)',offset:.45},{transform:'scale(1)'}],{duration:420,easing:'ease-out'});
+  }
+  document.querySelectorAll(`[data-add="${id}"]`).forEach(button=>{
+    button.classList.add('just-added');
+    setTimeout(()=>button.classList.remove('just-added'),750);
+  });
 }
 function renderFilters() {
   const categories = ['Все букеты',...new Set(products.map(p=>p.category))];
@@ -94,7 +101,7 @@ function showCheckout() {
   if(!user) { pendingCheckout=true; authForm(true); return; }
   const today = new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Kaliningrad'});
   const maxDate = String(Number(today.slice(0,4))+1)+today.slice(4);
-  openModal('Куда отправим радость?',`<form class="stack" data-form="checkout"><label>Имя получателя<input name="name" value="${escape(user.name)}" maxlength="80" autocomplete="name" required></label><label>Телефон получателя<input name="phone" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00" pattern="[+0-9 ()\\-]{7,30}" maxlength="30" required></label><label>Как получить букет<select name="delivery" id="delivery-select"><option value="courier">Доставка по Калининграду</option><option value="pickup">Самовывоз · Цветочная, 7</option></select></label><label id="address-label">Адрес<input name="address" id="order-address" autocomplete="street-address" minlength="5" maxlength="250" required placeholder="Улица, дом, квартира"></label><label>Дата получения<input name="date" type="date" min="${today}" max="${maxDate}" value="${today}" required></label><p class="form-note">Доставка 09:00–20:00. Время согласуем отдельно.</p><label>Способ оплаты<select name="payment"><option value="card">Картой при получении</option><option value="cash">Наличными при получении</option></select></label><label>Текст открытки · по желанию<textarea name="card" maxlength="500" rows="3" placeholder="Напишите что-нибудь тёплое"></textarea></label><div id="checkout-total"></div><p class="form-note">Учебный заказ: оплата не взимается, доставка не выполняется.</p><p class="form-error" role="alert"></p><button type="submit" class="button primary">Подтвердить учебный заказ</button></form>`);
+  openModal('Куда отправим радость?',`<form class="stack" data-form="checkout"><label>Имя получателя<input name="name" value="${escape(user.name)}" maxlength="80" autocomplete="name" required></label><label>Телефон получателя<input name="phone" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00" pattern="[+0-9 ()\\-]{7,30}" maxlength="30" required></label><label>Как получить букет<select name="delivery" id="delivery-select"><option value="courier">Доставка по Калининграду</option><option value="pickup">Самовывоз · Цветочная, 7</option></select></label><label id="address-label">Адрес<input name="address" id="order-address" autocomplete="street-address" minlength="5" maxlength="250" required placeholder="Улица, дом, квартира"></label><label>Дата получения<input name="date" type="date" min="${today}" max="${maxDate}" value="${today}" required></label><p class="form-note">Доставка 09:00–20:00. Время согласуем отдельно.</p><label>Способ оплаты<select name="payment"><option value="card">Картой при получении</option><option value="cash">Наличными при получении</option></select></label><label>Текст открытки · по желанию<textarea name="card" maxlength="500" rows="3" placeholder="Напишите что-нибудь тёплое"></textarea></label><div id="checkout-total"></div><p class="form-note">Онлайн-оплата не подключена. Отправка формы сохраняет заказ для просмотра.</p><p class="form-error" role="alert"></p><button type="submit" class="button primary">Подтвердить заказ</button></form>`);
   updateCheckoutTotal();
 }
 function updateCheckoutTotal() {
@@ -165,7 +172,7 @@ document.addEventListener('submit',async e=>{
     }
     if(form.dataset.form==='checkout') {
       const order=await api('orders','POST',{...fields,items:cart.map(p=>({id:p.id,qty:p.qty}))});cart=[];saveCart();
-      openModal('Заказ принят!',`<div class="success-icon">✿</div><p>Учебный заказ <strong>№${order.id}</strong> сохранён. Итог: <strong>${money(order.total)}</strong>.</p><p>Дата получения: ${escape(order.details.date)}.<br>${escape(order.details.address)}</p><p class="form-note">Статус можно посмотреть в личном кабинете. Реальная доставка и оплата не выполняются.</p><button class="button primary full" data-continue>Вернуться к букетам</button>`);
+      openModal('Заказ принят!',`<div class="success-icon">✿</div><p>Заказ <strong>№${order.id}</strong> сохранён. Итог: <strong>${money(order.total)}</strong>.</p><p>Дата получения: ${escape(order.details.date)}.<br>${escape(order.details.address)}</p><p class="form-note">Статус можно посмотреть в личном кабинете. Реальная доставка и оплата не выполняются.</p><button class="button primary full" data-continue>Вернуться к букетам</button>`);
     }
     if(form.dataset.form==='product') {
       const id=form.dataset.id;await api('admin/products'+(id?'/'+id:''),id?'PUT':'POST',{...fields,price:Number(fields.price),image:editorImage});
@@ -181,3 +188,19 @@ async function reloadProducts() {
 }
 try { ({user}=await api('session'));await reloadProducts();syncUser(); }
 catch(error){$('#products').innerHTML=`<p class="empty">${escape(error.message)}</p>`;toast(error.message,true);}
+
+// Блок появляется один раз, когда посетитель до него прокручивает страницу.
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const observer = new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if (entry.isIntersecting) {
+        entry.target.classList.remove('reveal-pending');
+        entry.target.classList.add('reveal-visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  },{threshold:0.08});
+  document.querySelectorAll('.about,.delivery,.care,.contact-banner').forEach(section=>{
+    section.classList.add('reveal-pending');observer.observe(section);
+  });
+}
