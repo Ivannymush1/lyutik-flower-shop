@@ -1,0 +1,14 @@
+{
+  "name": "lyutik-flower-shop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Учебный магазин цветов Лютик",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "admin": "node admin.mjs",
+    "test": "node --test tests.mjs"
+  }
+}
